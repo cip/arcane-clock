@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -166,7 +167,7 @@ private fun AboutDialog(close: () -> Unit) {
         "App-ID: ${BuildConfig.APPLICATION_ID}", "Variante: ${BuildConfig.BUILD_TYPE}",
         "Commit: ${BuildConfig.SOURCE_SHA.ifBlank { "unbekannt" }}", "Ref: ${BuildConfig.SOURCE_REF.ifBlank { "unbekannt" }}",
         "CI: ${BuildConfig.CI_RUN.ifBlank { "unbekannt" }} / ${BuildConfig.CI_ATTEMPT.ifBlank { "unbekannt" }}",
-        "Vorschau – keine garantierte Update-Kompatibilität", "Nur lokale, manuell gesetzte Daten.")
+        if (BuildConfig.STABLE_TRACK) "Stabiler Entwicklungs-Kanal" else "Vorschau – keine garantierte Update-Kompatibilität", "Nur lokale, manuell gesetzte Daten.")
         .joinToString("\n")
     AlertDialog(onDismissRequest = close, title = { Text("Über Arcane Clock") },
         text = { Text(info) }, confirmButton = { TextButton(onClick = close) { Text("Schließen") } },
@@ -187,7 +188,7 @@ private fun ClockDial(people: List<Person>, modifier: Modifier) {
         }
     }
     val description = if (people.isEmpty()) "Magische Uhr ohne Zeiger" else people.joinToString { "${it.name}: ${it.place.label}" }
-    Canvas(modifier.semantics { contentDescription = description }) {
+    Canvas(modifier.testTag("clock-dial").semantics { contentDescription = description }) {
         val r = size.minDimension / 2f
         val c = center
         fun point(angle: Float, radius: Float): Offset {
