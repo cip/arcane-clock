@@ -2,6 +2,7 @@ package at.cip.arcaneclock
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -57,8 +58,23 @@ class ClockUiTest {
         return total.toDouble() / (a.width.toLong() * a.height * 3)
     }
 
+    private fun compareReviewedGolden(name: String, actual: Bitmap) {
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val expectedNames = setOf("clock-empty.png", "clock-populated.png", "clock-recreated.png")
+        val present = assets.list("golden").orEmpty().filter { it.endsWith(".png") }.toSet()
+        if (present.isEmpty()) {
+            android.util.Log.w("ClockGolden", "No reviewed golden baseline; only same-run visual checks executed.")
+            return
+        }
+        assertEquals("Golden baseline must be complete", expectedNames, present)
+        val golden = assets.open("golden/$name").use { BitmapFactory.decodeStream(it) }
+        assertNotNull("Invalid golden PNG: $name", golden)
+        assertTrue("Visual regression against reviewed baseline: $name", difference(golden!!, actual) < 1.0)
+    }
+
     @Test fun clockVisualStateAndRealPersistence() {
         val empty = screenshot("clock-empty.png")
+        compareReviewedGolden("clock-empty.png", empty)
         assertTrue(empty.width > 200 && abs(empty.width - empty.height) <= 1)
         val c = empty.getPixel(empty.width / 2, empty.height / 4)
         val corner = empty.getPixel(0, 0)
@@ -71,6 +87,7 @@ class ClockUiTest {
         compose.onNodeWithText("?  Unbekannt").assertExists()
         compose.onNodeWithTag("clock-dial").performScrollTo()
         val populated = screenshot("clock-populated.png")
+        compareReviewedGolden("clock-populated.png", populated)
         assertTrue("Hands must visibly change the dial", difference(empty, populated) > .2)
         val restored = ClockSession(PreferenceClockStore(context)).state
         assertEquals(listOf("Ada", "Ben"), restored.people.map { it.name })
@@ -78,6 +95,7 @@ class ClockUiTest {
         compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("clock-dial").performScrollTo()
         val recreated = screenshot("clock-recreated.png")
+        compareReviewedGolden("clock-recreated.png", recreated)
         assertTrue("Same state after Activity recreation must render consistently", difference(populated, recreated) < 2.0)
         compose.onNodeWithText("Info").performScrollTo().performClick()
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", substring = true).assertExists()
